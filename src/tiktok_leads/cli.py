@@ -39,6 +39,12 @@ async def async_main() -> None:
         help="Resumable pass over pre-vetted on-niche >=10k no_email creators using bio-link probing + /api/user/detail/ bioLink",
     )
     parser.add_argument("--hashtag", action="append", default=[], help="TikTok hashtag to crawl")
+    parser.add_argument(
+        "--disable-hashtag",
+        action="append",
+        default=[],
+        help="Permanently disable a harvested hashtag in SQLite so it is never crawled again (repeatable)",
+    )
     parser.add_argument("--limit", type=int, default=30, help="New (not yet evaluated) creators to inspect per hashtag")
     parser.add_argument("--init-db", action="store_true", help="Only initialize the SQLite schema")
     parser.add_argument("--stats", action="store_true", help="Print pipeline stats and exit")
@@ -124,6 +130,13 @@ async def async_main() -> None:
 
     if args.stats:
         print_stats(repository)
+        repository.close()
+        return
+
+    if args.disable_hashtag:
+        niche = args.niche.split(",")[0].strip()
+        n = repository.disable_hashtags(args.disable_hashtag, niche=niche, reason="manual")
+        print(f"Disabled {n} hashtag(s) for niche={niche}.")
         repository.close()
         return
 

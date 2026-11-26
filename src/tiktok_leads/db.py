@@ -70,6 +70,8 @@ CREATE TABLE IF NOT EXISTS discovered_hashtags (
     last_scraped_at TEXT,
     first_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     last_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    disabled INTEGER NOT NULL DEFAULT 0,
+    disabled_reason TEXT,
     PRIMARY KEY (hashtag, niche)
 );
 
@@ -144,6 +146,7 @@ class LeadRepository:
         self._migrate_add_scraped_profiles_bio_link_enriched_at()
         self._migrate_add_following_seeds_level()
         self._migrate_add_following_seeds_related_crawled_at()
+        self._migrate_add_discovered_hashtags_disabled()
         self._backfill_scraped_profiles_from_influencers()
         self._backfill_lead_sources()
         self.connection.commit()
@@ -157,6 +160,15 @@ class LeadRepository:
         columns = {row["name"] for row in self.connection.execute("PRAGMA table_info(following_seeds)")}
         if "related_crawled_at" not in columns:
             self.connection.execute("ALTER TABLE following_seeds ADD COLUMN related_crawled_at TEXT")
+
+    def _migrate_add_discovered_hashtags_disabled(self) -> None:
+        columns = {row["name"] for row in self.connection.execute("PRAGMA table_info(discovered_hashtags)")}
+        if "disabled" not in columns:
+            self.connection.execute(
+                "ALTER TABLE discovered_hashtags ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0"
+            )
+        if "disabled_reason" not in columns:
+            self.connection.execute("ALTER TABLE discovered_hashtags ADD COLUMN disabled_reason TEXT")
 
     def _migrate_add_influencers_platform(self) -> None:
         columns = {row["name"] for row in self.connection.execute("PRAGMA table_info(influencers)")}
@@ -538,13 +550,14 @@ class LeadRepository:
         min_times_seen: int = 2,
         not_scraped_within_days: int = 7,
     ) -> list[str]:
-        """Harvested hashtags seen enough times and not scraped recently,
-        strongest signal first. The caller applies is_harvestable_hashtag and
-        its cap, so rows harvested before a rule existed never get crawled."""
+        """Harvested hashtags seen enough times, not disabled, and not scraped
+        recently, strongest signal first. The caller applies is_harvestable_hashtag
+        and its cap, so rows harvested before a rule existed never get crawled."""
         rows = self.connection.execute(
             """
             SELECT hashtag FROM discovered_hashtags
             WHERE niche = ?
+              AND disabled = 0
               AND times_seen >= ?
               AND (last_scraped_at IS NULL OR last_scraped_at < datetime('now', ?))
             ORDER BY times_seen DESC, last_seen_at DESC
@@ -552,6 +565,47 @@ class LeadRepository:
             (niche, min_times_seen, f"-{not_scraped_within_days} days"),
         ).fetchall()
         return [str(row["hashtag"]) for row in rows]
+
+    def disable_hashtags(
+        self, hashtags: Iterable[str], *, niche: str, reason: str = "manual"
+    ) -> int:
+        """Permanently disable hashtags so they are never crawled again even if
+        future videos mention them."""
+        count = 0
+        for raw in hashtags:
+            tag = raw.removeprefix("#").strip().lower()
+            if not tag:
+                continue
+            self.connection.execute(
+                """
+                INSERT INTO discovered_hashtags (hashtag, niche, times_seen, disabled, disabled_reason)
+                VALUES (?, ?, 0, 1, ?)
+                ON CONFLICT(hashtag, niche) DO UPDATE SET
+                    disabled = 1,
+                    disabled_reason = excluded.disabled_reason
+                """,
+                (tag, niche, reason),
+            )
+            count += 1
+        self.connection.commit()
+        return count
+
+    def disable_unharvestable_hashtags(self, *, niche: str, reason: str = "audit_excluded") -> int:
+        """Mark every currently enabled discovered_hashtag that fails
+        is_harvestable_hashtag as permanently disabled."""
+        rows = self.connection.execute(
+            "SELECT hashtag FROM discovered_hashtags WHERE niche = ? AND disabled = 0",
+            (niche,),
+        ).fetchall()
+        bad = [str(row["hashtag"]) for row in rows if not is_harvestable_hashtag(str(row["hashtag"]), niche)]
+        if not bad:
+            return 0
+        self.connection.executemany(
+            "UPDATE discovered_hashtags SET disabled = 1, disabled_reason = ? WHERE hashtag = ? AND niche = ?",
+            [(reason, tag, niche) for tag in bad],
+        )
+        self.connection.commit()
+        return len(bad)
 
     def mark_hashtag_scraped(self, hashtag: str, *, niche: str) -> None:
         tag = hashtag.removeprefix("#").strip().lower()

@@ -379,7 +379,7 @@ HARVEST_STEMS: dict[str, tuple[str, ...]] = {
         "gym", "fitness", "fittok", "fitfam", "workout", "lifting", "weightlift", "deadlift",
         "muscle", "glute", "legday", "bicep", "pilates", "calisthenic", "bodybuild",
         "powerlift", "strength", "hiit",
-        "macro", "caloriedeficit",
+        "macrotrack", "macrocount", "countingmacro", "trackingmacro", "macrocoach", "caloriedeficit",
         # Lift, split, and explicit gym-coaching stems.
         "squat", "benchpress", "chestday", "armday", "shoulderday", "backday", "pushday",
         "pullday", "pushpull", "physique", "hypertrophy", "bulking", "leanbulk", "kettlebell", "dumbbell",
@@ -397,8 +397,19 @@ HARVEST_EXCLUDED: dict[str, re.Pattern[str]] = {
         r"|dietitian|dietician|nutritionist|supplement"
         r"|running|runner|marathon|hyrox|crossfit|boxing|football|soccer|triathl"
         r"|gymnast|yoga|softball|baseball|tennis|volleyball|golf|hockey|pickleball"
-        r"|mom(?!ent)|(?<!maxi)mum|baby|pregnan|postpartum|dad(?!dy)|papa"
-        r"|horse|equestrian|dog|canine|puppy|lash|salon|pilatesprincess"
+        r"|mom(?!ent)|(?<!maxi)mum|baby|pregnan|postpartum|dad(?!dy)|papa|family|mama"
+        r"|horse|equestrian|dog|canine|puppy|gymcat|lash|salon|pilatesprincess"
+        r"|asmr|chalk|mukbang|slime|whisper|tingle|gymsounds|musclerelaxation|satisfying"
+        r"|macrolens|macrophoto|macrovideo|macross|macrodroid"
+        r"|anime|manga|cosplay|comedy|funny|prank|skit|gymedit|bodybuildingedit|sharksale|tiktokshop"
+        r"|makeup|skincare|hairstyle|gymhair|gymgrwm|grwmgym|gymootd|gymfashion"
+        r"|menopause|perimenopause|postmenopause|prenatal|postnatal|pelvic|diastasis"
+        r"|chairworkout|wheelchair|bedworkout|lazyworkout|senior|over50|over60"
+        r"|jesus|muslim|ramadan|islam|godandgym|adhd|trauma|sober|therapy|anxiety"
+        r"|tapgym|pemula|indonesia|indofit|bangkok|vietnam|malaysia|philippines|manila|jakarta"
+        r"|kpop|bollywood|india|pakistan|korea|japan|china|thai|pinoy|filipino"
+        r"|gluteos|encasa|emcasa|espalda|pierna|hombro|pecho|brazo|fuerte|aumentar|crecer|glutei|bauch"
+        r"|madrid|mexico|colombia|argentina|chile|peru|spain|france|italy|germany|morocco|algeria|egypt|arab"
         r"|pesas|entren|rutina|ejercici|gimnasio|adelgazar|musculacion|musculation|seance"
         r"|entrainement|abnehmen|krafttraining|ernahrung|frauen|muskel|bizeps|allenamento|palestra|treino"
         r"|academia|emagrecer|antrenman|trening|kosthold|styrka|suomi|kuntosali|treeni"

@@ -786,3 +786,38 @@ def test_hashtag_empty_bio_allows_bio_link_probe_but_following_requires_gym_bio(
         )
         is not None
     )
+
+
+def test_discovered_hashtags_disable_column_persists_and_blocks_asmr_and_junk(tmp_path):
+    from tiktok_leads.niches import is_harvestable_hashtag
+
+    for bad in (
+        "gymasmr",
+        "asmrgym",
+        "gymchalkasmr",
+        "gymsounds",
+        "macro",
+        "macrolens",
+        "macrophotography",
+        "gympemula",
+        "dotapgym",
+        "gluteos",
+        "menopausefitness",
+        "gymcomedy",
+        "gymmakeup",
+    ):
+        assert not is_harvestable_hashtag(bad, "fitness"), f"expected {bad} rejected"
+
+    for good in ("hypertrophy", "pushday", "gluteworkout", "macrotracking", "legday"):
+        assert is_harvestable_hashtag(good, "fitness"), f"expected {good} allowed"
+
+    repo = LeadRepository(tmp_path / "leads.sqlite")
+    repo.initialize()
+    for _ in range(5):
+        repo.record_discovered_hashtags(["hypertrophy", "pushday"], niche="fitness")
+    assert set(repo.due_hashtags(niche="fitness", min_times_seen=3)) == {"hypertrophy", "pushday"}
+
+    # Disabling a tag keeps it out of due_hashtags even if future videos mention it again
+    repo.disable_hashtags(["pushday"], niche="fitness", reason="manual")
+    repo.record_discovered_hashtags(["pushday"], niche="fitness")
+    assert repo.due_hashtags(niche="fitness", min_times_seen=3) == ["hypertrophy"]
