@@ -418,6 +418,8 @@ HARVEST_EXCLUDED: dict[str, re.Pattern[str]] = {
         r"|gymleader|pokemon|flirt|lesbian|bargain|drsquatch"
         r"|against|uplifting|braingym|browfit|christ|spiritual|halloween|granny|nerdgym|bookworkout"
         r"|fairykimbokjoo|bicepheart|muscletee|forkids|kids|meme|lols"
+        r"|gymkhana|hagyma|namsoon|prayer|ministry|godsway|church|grwm|casal|ciencia"
+        r"|sharjah|abudhabi|riyadh|construction|aquaworkout|tendinitis|naked|bellyb"
     ),
 }
 

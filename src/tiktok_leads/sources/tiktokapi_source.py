@@ -358,7 +358,7 @@ class TikTokApiSource(TikTokSource, AbstractAsyncContextManager["TikTokApiSource
                 inspected.value += 1
 
                 prefiltered = self._candidate_from_feed_item(
-                    item, niche=niche, handle=handle, allow_empty_bio_probe=True
+                    item, niche=niche, handle=handle, allow_empty_bio_probe=False
                 )
                 if prefiltered is not None:
                     # Disqualified using data already in the feed — zero requests spent.
@@ -370,7 +370,7 @@ class TikTokApiSource(TikTokSource, AbstractAsyncContextManager["TikTokApiSource
                     niche=niche,
                     handle=handle,
                     context=f"from #{tag}",
-                    allow_empty_bio_probe=True,
+                    allow_empty_bio_probe=False,
                 )
                 if result.profile is not None:
                     consecutive_blocked = 0
