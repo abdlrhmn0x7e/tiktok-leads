@@ -168,12 +168,13 @@ async def scrape_following(
         current.level,
         current.cursor,
     )
-    # Cap following-graph expansion at depth 3 (level 1 -> 2 -> 3), gated by
-    # strict gym-bio + English + follower-range checks on every promoted seed.
+    # Cap following-graph expansion at depth 5 (level 1 -> 2 -> 3 -> 4 -> 5),
+    # gated by strict gym-bio + English + follower-range checks on every
+    # promoted seed so following workers stay continuously fed without drifting.
     next_level = current.level + 1
     on_seed = (
         (lambda handle, sec_uid: repository.add_found_seed(handle, current.niche, sec_uid, level=next_level))
-        if current.level <= 2
+        if current.level <= 4
         else None
     )
     return await _process_candidates(

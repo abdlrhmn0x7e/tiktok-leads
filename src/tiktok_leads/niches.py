@@ -495,15 +495,28 @@ SEED_BIO_TERMS: dict[str, re.Pattern[str]] = {
 
 
 def is_on_niche(niche: str, bio: str, captions: Sequence[str]) -> bool:
-    """Whether the creator's own content is about `niche`: three recent
-    captions use its words, or the bio and one caption do. Hashtags in
-    captions do not count: music and edit pages tag every video #gym.
+    """Whether the creator's own content is about `niche`:
+    - Three recent captions use its words outside hashtags, OR
+    - The bio and at least one caption use its words outside hashtags, OR
+    - The bio explicitly matches strict seed terms (e.g. 'fitness', 'gym',
+      'personal trainer') AND at least two recent captions carry niche terms
+      (including hashtags like #gymtok/#gymrat/#pullday — catches real gym
+      creators who write short captions + fitness hashtags, while keeping
+      non-fitness edit/music pages out).
     Niches without a word list always pass."""
-    terms = CONTENT_TERMS.get(niche.strip().lower())
+    key = niche.strip().lower()
+    terms = CONTENT_TERMS.get(key)
     if terms is None:
         return True
     hits = sum(bool(terms.search(re.sub(r"#\S+", "", caption))) for caption in captions)
-    return hits >= 3 or (hits >= 1 and bool(terms.search(bio)))
+    if hits >= 3 or (hits >= 1 and bool(terms.search(bio))):
+        return True
+    seed_terms = SEED_BIO_TERMS.get(key)
+    if seed_terms is not None and seed_terms.search(bio):
+        tagged_hits = sum(bool(terms.search(caption)) for caption in captions)
+        if tagged_hits >= 2:
+            return True
+    return False
 
 
 # Groups reviewers kept under 16% of, against 28% overall (324 reviewed leads,

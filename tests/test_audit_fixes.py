@@ -240,7 +240,7 @@ def test_level2_following_seed_does_not_promote_more_seeds_and_early_stops(monke
     assert nested is not None and nested.level == 3
     assert repo.following_seed("mega.lifter") is None
 
-    # Now crawl that level-3 seed: it must NOT promote level-4 seeds.
+    # Now crawl that level-3 seed: it promotes level-4, while level-5 must NOT promote level-6.
     source_capped.api = FakeApi(
         [
             {
@@ -268,7 +268,77 @@ def test_level2_following_seed_does_not_promote_more_seeds_and_early_stops(monke
             max_followers=500_000,
         )
     )
-    assert repo.following_seed("level4.lifter") is None
+    l4 = repo.following_seed("level4.lifter")
+    assert l4 is not None and l4.level == 4
+
+    repo.add_found_seed("level5.lifter", "fitness", "s-l5", level=5)
+    source_capped.api = FakeApi(
+        [
+            {
+                "statusCode": 0,
+                "userList": [
+                    {
+                        "user": {"uniqueId": "level6.lifter", "signature": "Bodybuilder", "secUid": "s-l6", "privateAccount": False},
+                        "stats": {"followerCount": 50_000},
+                    }
+                ],
+                "hasMore": False,
+                "minCursor": 0,
+            }
+        ]
+    )
+    asyncio.run(
+        scrape_following(
+            source_capped,
+            repo,
+            NoopNotifier(),
+            seed="level5.lifter",
+            max_pages=6,
+            min_followers=10_000,
+            min_average_views=10_000,
+            max_followers=500_000,
+        )
+    )
+    assert repo.following_seed("level6.lifter") is None
+
+
+def test_is_on_niche_accepts_explicit_fitness_bio_with_hashtag_captions():
+    from tiktok_leads.niches import is_on_niche
+
+    # Explicit fitness bio + >=2 fitness-hashtag captions passes (e.g. @divalifta).
+    assert is_on_niche(
+        "fitness",
+        "Documenting my fitness journey",
+        ["#gymtok #gymrat", "for real #gymtok #pullday", "lets go"],
+    )
+    # Explicit fitness bio with 0/1 fitness captions STILL fails (e.g. actor/plumber).
+    assert not is_on_niche(
+        "fitness",
+        "actor, personal trainer",
+        ["Little update on A levels", "autism final boss", "2 more years"],
+    )
+    assert not is_on_niche(
+        "fitness",
+        "gym / plumber / chef",
+        ["#perte #fyp", "#fyp #gym #abs", "#plumbing", "#lasagna"],
+    )
+    # Non-fitness edit page spamming #gym STILL fails.
+    assert not is_on_niche(
+        "fitness",
+        "daily edits & music",
+        ["#gym #fitness", "#gym #workout", "#gym #gains"],
+    )
+
+
+def test_bio_links_contact_page_fallback(monkeypatch):
+    from tiktok_leads import bio_links
+
+    pages = {
+        "https://www.coachjane.com": '<html><body>Welcome! <a href="/contact-me">Contact</a></body></html>',
+        "https://www.coachjane.com/contact-me": "<html><body>Email jane@coachjane.com for coaching</body></html>",
+    }
+    monkeypatch.setattr(bio_links, "_fetch_html", lambda url, *, timeout_seconds: pages.get(url, ""))
+    assert bio_links.emails_from_bio_links("www.coachjane.com", []) == ["jane@coachjane.com"]
 
 
 def test_hashtag_prefilter_skips_embed_for_rejected_group_and_updates_exclude_handles(monkeypatch, tmp_path):

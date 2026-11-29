@@ -250,11 +250,19 @@ _BIO_CTA_RE = re.compile(
     r"(?i)(?:link in bio|links? below|apply\b|1[:\- ]?on[:\- ]?1|1:1|coaching|programs?|workout plans?"
     r"|guides?|collabs?|inquir(?:y|ies)|business|bookings?|👇|⬇️|⬇|⤵️|⤵|🔗|📩|💌|📧)"
 )
-# Platforms that answer plain HTTP 200 and reuse creator handles cleanly.
+# Platforms that answer plain HTTP 200 without Cloudflare challenges and reuse
+# creator handles cleanly.
 HANDLE_PROBE_TEMPLATES = (
     "https://linktr.ee/{handle}",
     "https://stan.store/{handle}",
     "https://bio.site/{handle}",
+    "https://hoo.be/{handle}",
+    "https://lnk.bio/{handle}",
+    "https://link.me/{handle}",
+    "https://campsite.bio/{handle}",
+)
+_CONTACT_HREF_RE = re.compile(
+    r'(?i)href=["\']([^"\'#]+(?:contact|about|inquir|collab|book|work-with)[^"\'#]*)["\']'
 )
 
 _FETCH_HEADERS = {
@@ -443,7 +451,44 @@ def _fetch_html(url: str, *, timeout_seconds: float) -> str:
 
 def _emails_from_url(url: str, *, timeout_seconds: float) -> list[str]:
     page_html = _fetch_html(url, timeout_seconds=timeout_seconds)
-    return extract_emails_from_html(page_html)
+    emails = extract_emails_from_html(page_html)
+    if emails or not page_html or _is_link_service(url):
+        return emails
+    # Personal websites (e.g. coach/trainer sites) often keep their email on
+    # /contact or /about rather than the landing page. Follow at most one
+    # same-host contact link.
+    contact_url = _same_host_contact_url(url, page_html)
+    if contact_url:
+        try:
+            sub_html = _fetch_html(contact_url, timeout_seconds=min(6.0, timeout_seconds))
+        except requests.RequestException:
+            return []
+        return extract_emails_from_html(sub_html)
+    return []
+
+
+def _same_host_contact_url(base_url: str, page_html: str) -> str | None:
+    base = urlsplit(base_url)
+    base_host = (base.hostname or "").lower().removeprefix("www.")
+    if not base_host:
+        return None
+    for raw_href in _CONTACT_HREF_RE.findall(page_html):
+        href = html.unescape(raw_href).strip()
+        if not href or href.lower().startswith(("mailto:", "tel:", "javascript:")):
+            continue
+        if href.startswith("//"):
+            candidate = f"{base.scheme}:{href}"
+        elif href.startswith("/"):
+            candidate = f"{base.scheme}://{base.netloc}{href}"
+        elif href.lower().startswith(("http://", "https://")):
+            candidate = href
+        else:
+            candidate = f"{base.scheme}://{base.netloc}/{href.lstrip('./')}"
+        parsed = urlsplit(candidate)
+        cand_host = (parsed.hostname or "").lower().removeprefix("www.")
+        if cand_host == base_host and candidate.rstrip("/").lower() != base_url.rstrip("/").lower():
+            return candidate
+    return None
 
 
 def _decode_cfemail(hex_str: str) -> str | None:
