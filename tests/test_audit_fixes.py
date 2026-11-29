@@ -302,32 +302,26 @@ def test_level2_following_seed_does_not_promote_more_seeds_and_early_stops(monke
     assert repo.following_seed("level6.lifter") is None
 
 
-def test_is_on_niche_accepts_explicit_fitness_bio_with_hashtag_captions():
-    from tiktok_leads.niches import is_on_niche
+def test_strict_niche_and_language_gates_block_edits_cosplay_and_foreign():
+    from tiktok_leads.niches import is_on_niche, rejected_group
 
-    # Explicit fitness bio + >=2 fitness-hashtag captions passes (e.g. @divalifta).
-    assert is_on_niche(
-        "fitness",
-        "Documenting my fitness journey",
-        ["#gymtok #gymrat", "for real #gymtok #pullday", "lets go"],
-    )
-    # Explicit fitness bio with 0/1 fitness captions STILL fails (e.g. actor/plumber).
+    # Hashtag-only edit pages MUST fail is_on_niche (hashtags do not count).
     assert not is_on_niche(
         "fitness",
-        "actor, personal trainer",
-        ["Little update on A levels", "autism final boss", "2 more years"],
+        "GYM MOTIVATION",
+        ["david laid edit #davidlaid #aesthetics #gym", "2016 aesthetics #gymshark #davidlaid"],
     )
-    assert not is_on_niche(
-        "fitness",
-        "gym / plumber / chef",
-        ["#perte #fyp", "#fyp #gym #abs", "#plumbing", "#lasagna"],
-    )
-    # Non-fitness edit page spamming #gym STILL fails.
-    assert not is_on_niche(
-        "fitness",
-        "daily edits & music",
-        ["#gym #fitness", "#gym #workout", "#gym #gains"],
-    )
+    # Cosplay & sensory gym businesses fail rejected_group.
+    assert rejected_group("fitness", "Gym & Cosplay", [], "a@gmail.com") == "non-gym business or promo"
+    assert rejected_group("fitness", "Autism Sensory Gyms", [], "a@gmail.com") == "non-gym business or promo"
+    # Vietnamese, Finnish, Portuguese, Romanian fail non-english gate.
+    assert rejected_group("fitness", "@Lệ Đặng Fitness lifestyle", ["#lêgym"], "a@gmail.com") == "non-english creator"
+    assert rejected_group("fitness", "DFYNE Athlete", ["Mainos @DFYNE alekoodi LUMIKKI", "Reissu photodump"], "a@gmail.com") == "non-english creator"
+    assert rejected_group("fitness", "Educação física | Atleta de bodybuilding | Meus cupons", [], "a@gmail.com") == "non-english creator"
+    assert rejected_group("fitness", "BLAKZ1 Transformare 105kg-75kg", ["250g pui 400g cartofi 500g pepene", "Hai sa facem viral acest video"], "a@gmail.com") == "non-english creator"
+    # Genuine English fitness creator passes both gates.
+    assert is_on_niche("fitness", "Online fitness coach", ["First workout back home", "Hit a new squat PR"])
+    assert rejected_group("fitness", "Online fitness coach", ["First workout back home"], "coach@gmail.com") is None
 
 
 def test_bio_links_contact_page_fallback(monkeypatch):

@@ -495,28 +495,15 @@ SEED_BIO_TERMS: dict[str, re.Pattern[str]] = {
 
 
 def is_on_niche(niche: str, bio: str, captions: Sequence[str]) -> bool:
-    """Whether the creator's own content is about `niche`:
-    - Three recent captions use its words outside hashtags, OR
-    - The bio and at least one caption use its words outside hashtags, OR
-    - The bio explicitly matches strict seed terms (e.g. 'fitness', 'gym',
-      'personal trainer') AND at least two recent captions carry niche terms
-      (including hashtags like #gymtok/#gymrat/#pullday — catches real gym
-      creators who write short captions + fitness hashtags, while keeping
-      non-fitness edit/music pages out).
+    """Whether the creator's own content is about `niche`: three recent
+    captions use its words, or the bio and one caption do. Hashtags in
+    captions do not count: music and edit pages tag every video #gym.
     Niches without a word list always pass."""
-    key = niche.strip().lower()
-    terms = CONTENT_TERMS.get(key)
+    terms = CONTENT_TERMS.get(niche.strip().lower())
     if terms is None:
         return True
     hits = sum(bool(terms.search(re.sub(r"#\S+", "", caption))) for caption in captions)
-    if hits >= 3 or (hits >= 1 and bool(terms.search(bio))):
-        return True
-    seed_terms = SEED_BIO_TERMS.get(key)
-    if seed_terms is not None and seed_terms.search(bio):
-        tagged_hits = sum(bool(terms.search(caption)) for caption in captions)
-        if tagged_hits >= 2:
-            return True
-    return False
+    return hits >= 3 or (hits >= 1 and bool(terms.search(bio)))
 
 
 # Groups reviewers kept under 16% of, against 28% overall (324 reviewed leads,
@@ -546,6 +533,7 @@ _NON_GYM = (
     r"|bodybuilding supplements|fitness supplements|supplement brand|supplement company"
     r"|shop at the link|official store|worldwide shipping"
     r"|troll ?face\w*|coldest moments|best moments|viral clips|daily clips|clip(?:s)? page|meme(?:s)? page"
+    r"|cosplay\w*|anime|sensory gym\w*"
 )
 _CLIP_FARM_TAGS = re.compile(r"(?i)#(?:trollface\w*|unfreez\w*|memepage)\b")
 REJECTED_GROUPS: dict[str, dict[str, re.Pattern[str]]] = {
@@ -570,21 +558,23 @@ _NON_LATIN = re.compile(
     r"\u1100-\u11FF\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF\u1200-\u137F\u0370-\u03FF]"
 )
 _NON_EN_DIACRITICS = re.compile(
-    r"[ßäöüÄÖÜåÅæÆøØñÑ¿¡çÇãõÃÕłŁąęśźżćńĄĘŚŹŻĆŃşğıŞĞİăîșțĂÎȘȚěščřžůĚŠČŘŽŮ]"
+    r"[ßäöüÄÖÜåÅæÆøØñÑ¿¡çÇãõÃÕłŁąęśźżćńĄĘŚŹŻĆŃşğıŞĞİăîșțĂÎȘȚěščřžůĚŠČŘŽŮ\u1EA0-\u1EF9đĐơƠưƯ]"
 )
+_VIETNAMESE_CHARS = re.compile(r"[\u1EA0-\u1EF9đĐơƠưƯ]")
 _NON_EN_WORDS = re.compile(
     r"(?i)(?<![a-z])(?:"
     # Spanish / Portuguese
     r"para|por|una|que|hola|aqu[ií]|tambi[eé]n|pero|estoy|siempre|ahora|vida|cuerpo"
-    r"|entrenamiento|entrena|ejercicios?|rutinas?|pesas|gimnasio|adelgazar|recetas?"
+    r"|entrenamiento|entrena|ejercicios?|rutinas?|pesas|gimnasio|adelgazar|recetas?|almorzados|dieta"
     r"|nosotros|ayudo|amar|disfrutar|trabajo|poco|estilo"
-    r"|n[aã]o|voc[eê]s?|muito|tudo|seu|sua|meu|minha|treino|academia|emagrecer|sa[uú]de"
+    r"|n[aã]o|voc[eê]s?|muito|tudo|seu|sua|meu|meus|minha|treino|academia|emagrecer|sa[uú]de"
+    r"|educa[cç][aã]o|f[ií]sica|atleta|cupons|trabalhe|comigo"
     # German
     r"|und|ich|nicht|f[uü]r|auf|das|ein|eine|einen|einem|mein|meine|dein|deine"
     r"|auch|oder|aber|wir|ihr|hier|noch|schon|immer|sportlich|abnehmen|krafttraining|ern[aä]hrung|unterwegs"
     # French
     r"|pour|avec|dans|vous|nous|mais|tout|tr[eè]s|bien|[eê]tre|faire|chez|ici|suis"
-    r"|s[eé]ance|entra[iî]nement|musculation|muscu|ann[eé]e|nouvelle|rejoins"
+    r"|s[eé]ance|entra[iî]nement|musculation|muscu|ann[eé]e|nouvelle|rejoins|compte|2[eè]me|boxe"
     r"|mon|les|des|une|quotidien|trouver|penses|jeune|c['’]est"
     # Italian
     r"|che|sono|della|delle|degli|gli|anche|tutto|mio|mia|pi[uù]|oggi"
@@ -595,8 +585,10 @@ _NON_EN_WORDS = re.compile(
     r"|jeg|deg|ikke|og|til|trening\w*|kosthold|sterkere|hjelper|velg|uker|[øo]kter"
     r"|jag|och|att|inte|tr[äa]ning\w*|styrka|hvordan|eller|svarer|m[åa]ned|kroppen"
     # Finnish
-    r"|koodi|suomi|kiitos|kanssa|treeni\w*|kuntosali|valmennus\w*|kaikille|t[äa]ss[äa]"
+    r"|koodi|alekoodi|mainos|reissu|suomi|kiitos|kanssa|treeni\w*|kuntosali|valmennus\w*|kaikille|t[äa]ss[äa]"
     r"|jotta|mutta|vois|olla|miten|k[äa]ytt[äa]j[äa]|seuraa|mun|t[äa][äa]"
+    # Romanian
+    r"|transformare|cartofi|pepene|acest|pentru|sunt|este|foarte|salut"
     # Polish
     r"|jest|nie|si[eę]|dla|jak|tylko|moje|tw[oó]j|trening|si[lł]ownia|odchudzanie"
     # Turkish
@@ -616,6 +608,9 @@ _EN_WORDS = re.compile(
 
 def is_non_english(bio: str, captions: Sequence[str]) -> bool:
     """Whether the creator's bio or recent captions are predominantly non-English."""
+    raw_combined = " ".join([bio or "", *(c or "" for c in captions)])
+    if len(_VIETNAMESE_CHARS.findall(raw_combined)) >= 2:
+        return True
     bio_clean = _STRIP_NOISE.sub(" ", bio or "")
     cap_cleans = [_STRIP_NOISE.sub(" ", c or "") for c in captions]
     combined = " ".join([bio_clean, *cap_cleans])
@@ -652,6 +647,7 @@ def is_non_english(bio: str, captions: Sequence[str]) -> bool:
 
     return (
         (cap_non_en_count >= 2 and total_non_en >= total_en * 0.5)
+        or (total_non_en >= 3 and total_en == 0)
         or (total_non_en >= 4 and total_non_en > total_en)
         or (total_dia >= 4 and total_non_en >= 2 and total_non_en >= total_en * 0.5)
     )
