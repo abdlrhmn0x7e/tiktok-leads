@@ -38,8 +38,8 @@ start_worker() {
   sleep 12
 }
 
-# 16 fast verified US Webshare proxies (<2.3s to tiktok.com), 4 per worker
-start_worker "following-0" "217.117.164.177:6819,152.232.123.237:6122,38.154.183.73:7841,213.169.212.96:6736" --only following --shard 0/2
-start_worker "following-1" "154.6.113.148:7617,213.169.230.27:5668,82.232.203.42:5350,152.232.120.220:5982"     --only following --shard 1/2
-start_worker "hashtags-0"  "23.26.68.172:6155,107.175.55.126:7067,198.20.191.128:5198,23.236.247.121:8153"   --only hashtags --shard 0/2
+# 16 fast verified US Webshare proxies (<2.6s to tiktok.com), 4 per worker
+start_worker "following"   "217.117.164.177:6819,152.232.123.237:6122,38.154.183.73:7841,213.169.212.96:6736" --only following
+start_worker "search"      "154.6.113.148:7617,213.169.230.27:5668,82.232.203.42:5350,152.232.120.220:5982"     --only search
+start_worker "hashtags-0"  "23.26.68.172:6155,107.175.55.126:7067,198.201.191.128:5198,23.236.247.121:8153"   --only hashtags --shard 0/2
 start_worker "hashtags-1"  "154.21.96.117:5743,89.32.200.111:6567,23.27.78.94:5674,191.96.202.144:6190"     --only hashtags --shard 1/2
