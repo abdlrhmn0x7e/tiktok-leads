@@ -92,10 +92,11 @@ def _build_queue(
     skipped_hashtags = 0
 
     include_hashtags = only in ("all", "hashtags", "discovery")
-    include_search = only in ("all", "discovery")
+    include_search = only in ("all", "discovery", "search")
     include_following = only in ("all", "following")
     include_related = only in ("all", "discovery")
     include_recheck = only in ("all", "hashtags", "discovery")
+    run_niche_search = include_search and (only == "search" or settings.effective_discovery_search)
 
     def add(item: WorkItem) -> None:
         if not _in_shard(item.kind, item.value, shard):
@@ -112,7 +113,7 @@ def _build_queue(
                     continue
                 seen.add(("hashtag", niche, tag.lower()))
                 trending.append(WorkItem("hashtag", niche, tag, trending=True))
-        if include_search and settings.effective_discovery_search:
+        if run_niche_search:
             for term in trending_search_terms_for_niche(niche):
                 if not _in_shard("search", term, shard):
                     continue
@@ -156,7 +157,7 @@ def _build_queue(
                     break
             for tag in picked:
                 add(WorkItem("hashtag", niche, tag, harvested=True))
-        if include_search and settings.effective_discovery_search:
+        if run_niche_search:
             for term in search_terms_for_niche(niche):
                 add(WorkItem("search", niche, term))
 
@@ -166,7 +167,7 @@ def _build_queue(
             skipped_hashtags,
         )
 
-    if force_convex_search_terms or (include_search and settings.effective_discovery_search):
+    if force_convex_search_terms or (only != "search" and include_search and settings.effective_discovery_search):
         for term, niche in fetch_search_terms(settings):
             add(WorkItem("search", niche, term))
 

@@ -133,6 +133,7 @@ async def scrape_search(
                 repository, notifier, handle, f"search:{query}", niche=niche
             ),
             on_finished=_mark_exhausted(repository, "search", query),
+            on_seed=lambda handle, sec_uid: repository.add_found_seed(handle, niche, sec_uid, level=2),
         ),
         repository,
         notifier,

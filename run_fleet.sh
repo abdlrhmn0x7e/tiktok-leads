@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Launch the 4-worker parallel US proxy fleet:
-#   - 2 sharded following-list workers (--only following --shard 0/2, 1/2)
+#   - 1 following-list worker (--only following)
+#   - 1 clean user-search worker (--only search, feeds fresh L2 seeds into following)
 #   - 2 sharded hashtag workers (--only hashtags --shard 0/2, 1/2, min 3+ mentions)
 # Each worker gets its own disjoint pool of 4 fast verified US Webshare proxies.
 set -euo pipefail

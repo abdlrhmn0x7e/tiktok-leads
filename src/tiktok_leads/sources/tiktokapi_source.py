@@ -404,6 +404,7 @@ class TikTokApiSource(TikTokSource, AbstractAsyncContextManager["TikTokApiSource
         exclude_handles: set[str] | None = None,
         on_known: Callable[[str], None] | None = None,
         on_finished: Callable[[int], None] | None = None,
+        on_seed: Callable[[str, str | None], None] | None = None,
     ) -> AsyncIterable[CandidateProfile]:
         """`on_finished` gets the number of not-yet-evaluated creators the
         search returned, and only when the listing ran without a feed error."""
@@ -419,6 +420,21 @@ class TikTokApiSource(TikTokSource, AbstractAsyncContextManager["TikTokApiSource
                 normalized_handle = handle.removeprefix("@").lower()
                 if not handle or normalized_handle in seen_handles:
                     continue
+                followers = self._parse_int(
+                    self._get(user_info, "follower_count", "followerCount", default=None)
+                )
+                bio = self._get(user_info, "signature", default=None)
+                bio_text = str(bio or "")
+                sec_uid = self._get(user_info, "sec_uid", "secUid", default=None) or None
+                if (
+                    on_seed is not None
+                    and (followers or 0) >= self.min_followers
+                    and (self.max_followers is None or (followers or 0) <= self.max_followers)
+                    and not self._get(user_info, "privateAccount", "secret", default=False)
+                    and seed_bio_on_niche(niche, bio_text)
+                    and rejected_group(niche, bio_text, [], "") is None
+                ):
+                    on_seed(normalized_handle, sec_uid)
                 if normalized_handle in excluded:
                     logger.info("skipping @%s from search '%s': handle already evaluated", handle, query)
                     if on_known is not None:
@@ -426,10 +442,6 @@ class TikTokApiSource(TikTokSource, AbstractAsyncContextManager["TikTokApiSource
                     continue
                 seen_handles.add(normalized_handle)
 
-                followers = self._parse_int(
-                    self._get(user_info, "follower_count", "followerCount", default=None)
-                )
-                bio = self._get(user_info, "signature", default=None)
                 external_links = self._extract_bio_links(user_info)
                 prefiltered = self._prefiltered_candidate(
                     niche=niche,

@@ -42,6 +42,7 @@ class TikTokSource(ABC):
         exclude_handles: set[str] | None = None,
         on_known: Callable[[str], None] | None = None,
         on_finished: Callable[[int], None] | None = None,
+        on_seed: Callable[[str, str | None], None] | None = None,
     ) -> AsyncIterable[CandidateProfile]:
         raise NotImplementedError
 

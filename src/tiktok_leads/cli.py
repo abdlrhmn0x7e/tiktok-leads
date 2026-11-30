@@ -62,9 +62,9 @@ async def async_main() -> None:
     )
     parser.add_argument(
         "--only",
-        choices=["all", "following", "hashtags", "discovery"],
+        choices=["all", "following", "hashtags", "search", "discovery"],
         default="all",
-        help="Daemon mode: restrict work kinds so following and hashtag crawlers can run as separate processes",
+        help="Daemon mode: restrict work kinds so following, search, and hashtag crawlers can run as separate processes",
     )
     parser.add_argument(
         "--shard",
