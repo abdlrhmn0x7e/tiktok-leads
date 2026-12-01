@@ -426,10 +426,12 @@ class TikTokApiSource(TikTokSource, AbstractAsyncContextManager["TikTokApiSource
                 bio = self._get(user_info, "signature", default=None)
                 bio_text = str(bio or "")
                 sec_uid = self._get(user_info, "sec_uid", "secUid", default=None) or None
+                seed_min = max(self.min_followers, 5_000)
+                seed_max = min(self.max_followers, 1_000_000) if self.max_followers is not None else 1_000_000
                 if (
                     on_seed is not None
-                    and (followers or 0) >= self.min_followers
-                    and (self.max_followers is None or (followers or 0) <= self.max_followers)
+                    and (followers or 0) >= seed_min
+                    and (followers or 0) <= seed_max
                     and not self._get(user_info, "privateAccount", "secret", default=False)
                     and seed_bio_on_niche(niche, bio_text)
                     and rejected_group(niche, bio_text, [], "") is None
@@ -566,10 +568,12 @@ class TikTokApiSource(TikTokSource, AbstractAsyncContextManager["TikTokApiSource
                     )
                     if is_gym_account:
                         on_niche_seen += 1
+                    seed_min = max(self.min_followers, 5_000)
+                    seed_max = min(self.max_followers, 1_000_000) if self.max_followers is not None else 1_000_000
                     if (
                         on_seed is not None
-                        and (followers or 0) >= self.min_followers
-                        and (self.max_followers is None or (followers or 0) <= self.max_followers)
+                        and (followers or 0) >= seed_min
+                        and (followers or 0) <= seed_max
                         and not self._get(user, "privateAccount", default=False)
                         and seed_bio_on_niche(niche, bio_text)
                         and rejected_group(niche, bio_text, [], "") is None
