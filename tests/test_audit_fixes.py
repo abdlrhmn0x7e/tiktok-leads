@@ -58,8 +58,16 @@ def test_tightened_fitness_gate_blocks_false_positives_and_keeps_gym_creators():
 
 
 def test_rejected_group_and_harvest_rules_cover_new_exclusions():
-    assert rejected_group("fitness", "Online fitness coach", [], "coach@fitness.co.nz") == "email on a country domain"
+    # English-speaking country domains (.co.uk/.com.au/.co.nz/.ie) are allowed; non-English blocked.
+    assert rejected_group("fitness", "Online fitness coach", [], "coach@fitness.co.nz") is None
+    assert rejected_group("fitness", "Online fitness coach", [], "coach@agency.co.uk") is None
+    assert rejected_group("fitness", "Online fitness coach", [], "coach@agency.com.au") is None
+    assert rejected_group("fitness", "Online fitness coach", [], "coach@fitness.de") == "email on a country domain"
     assert rejected_group("fitness", "Online fitness coach", [], "maja.ech@gmx.net") == "email on a country domain"
+    # Gym creators with secondary vlogs/outfits/running/hyrox/meal-prep pass; pure crossfit/running without gym fails.
+    assert rejected_group("fitness", "Online fitness coach | gym vlogs & outfits", [], "a@gmail.com") is None
+    assert rejected_group("fitness", "Gym & Hyrox | Online Fitness Coach | Meal prep", [], "a@gmail.com") is None
+    assert rejected_group("fitness", "Daily runner & hyrox", [], "a@gmail.com") == "sport"
     assert rejected_group("fitness", "Online fitness coach", [], "coach@laposte.net") == "email on a country domain"
     assert rejected_group("fitness", "Online fitness coach", [], "coach@naver.com") == "email on a country domain"
     assert rejected_group("fitness", "Online fitness coach", [], "julia@grail-talent.com") == "blocked email domain"

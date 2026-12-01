@@ -549,8 +549,10 @@ CONTENT_TERMS: dict[str, re.Pattern[str]] = {
         r"|(?:fitness|strength|gym|physique|body ?recomp|prep) coach\w*|certified pt|cpt"
         r"|pilates|calisthenics\w*|strength\w*|muscles?\w*|glute(?!n)\w*|abs"
         r"|leg ?day|chest ?day|back ?day|arm ?day|shoulder ?day|push ?day|pull ?day"
-        r"|squats?|deadlift\w*|bench(?:press)?|hypertrophy|bulk(?:ing)?|shred\w*|gains|macros?"
-        r"|calorie ?deficit|ifbb|cardio|hiit|mobility"
+        r"|upper ?body|lower ?body|full ?body|quads?|lats?|delts?|calves"
+        r"|squats?|deadlift\w*|rdls?|hip ?thrusts?|pull[- ]?ups?|push[- ]?ups?"
+        r"|bench(?:press)?|hypertrophy|bulk(?:ing)?|lean ?bulk|cutting|shred\w*|gains|macros?"
+        r"|calorie ?deficit|ifbb|cardio|hiit|mobility|reformer"
         r"|barbell|dumbbell|kettlebell|smith ?machine|triceps?|biceps?|hamstrings?"
         r"|dfyne|aybl|youngla|alphalete|oner ?active|teveo|nvgtn|ekkovision"
         r")(?![a-z])"
@@ -593,18 +595,20 @@ def is_on_niche(niche: str, bio: str, captions: Sequence[str]) -> bool:
 # Groups reviewers kept under 16% of, against 28% overall (324 reviewed leads,
 # 2026-11-17..18), plus non-gym professions/promos found in the Nov 21 audit.
 _SPORT = (
-    r"run|running|runners?|marathon\w*|hyrox|crossfit|boxing|mma|football|soccer|basketball"
+    r"marathon\w*|boxing|mma|football|soccer|basketball"
     r"|cycling|triathl\w*|softball|baseball|tennis|volleyball|golf|hockey|pickleball"
     r"|gymnast(?:ics?|s)?|yoga|yogi|wrestling|bjj|jiu[- ]?jitsu|cheer(?:leading)?"
 )
+_HYBRID_SPORT = r"run|running|runners?|hyrox|crossfit"
 _FOOD = (
-    r"recipes?|meal ?prep|protein (?:balls?|bars?|shakes?|pancakes?)|cook\w*|bak(?:e|ed|ing)"
+    r"recipes?|protein (?:balls?|pancakes?)|cook\w*|bak(?:e|ed|ing)"
     r"|ingredients?|delicious|tasty|breakfast|dinner|snacks?"
 )
+_GYM_FOOD = r"meal ?prep|protein (?:bars?|shakes?)"
 _FAMILY = (
     r"mom(?:s|my|mies|life)?|mum(?:s|my)?|dad(?:s|dy)?|papa|father(?:hood)?|toddlers?|baby|husband|wife"
     r"|pregnan\w*|prenatal|postpartum"
-    r"|vlogs?|grwm|day in my life|outfits?|fashion|makeup|skincare|lash(?:es| ?lift)?|salon|medspa"
+    r"|grwm|fashion|makeup|skincare|lash(?:es| ?lift)?|salon|medspa"
     r"|natural hair|pop culture|skits?"
 )
 _NON_GYM = (
@@ -628,9 +632,15 @@ REJECTED_GROUPS: dict[str, dict[str, re.Pattern[str]]] = {
         "non-gym business or promo": re.compile(rf"(?i)(?<![a-z])(?:{_NON_GYM})(?![a-z])"),
     },
 }
+_SOFT_REJECTED_GROUPS: dict[str, dict[str, re.Pattern[str]]] = {
+    "fitness": {
+        "sport": re.compile(rf"(?i)(?<![a-z])(?:{_HYBRID_SPORT})(?![a-z])"),
+        "food": re.compile(rf"(?i)(?<![a-z])(?:{_GYM_FOOD})(?![a-z])"),
+    },
+}
 _COUNTRY_EMAIL = re.compile(
-    r"(?i)(?:\.(?:uk|de|nl|fr|pl|es|it|au|ie|se|dk|no|cz|be|at|ch|br|mx"
-    r"|nz|za|in|pt|fi|ro|hu|sk|hr|bg|gr|tr|ru|ua|ar|cl|pe|sg|my|ph|id|th|vn|ae|sa|il|ng|ke|pk|jp|kr|cn)"
+    r"(?i)(?:\.(?:de|nl|fr|pl|es|it|se|dk|no|cz|be|at|ch|br|mx"
+    r"|za|in|pt|fi|ro|hu|sk|hr|bg|gr|tr|ru|ua|ar|cl|pe|sg|my|ph|id|th|vn|ae|sa|il|ng|ke|pk|jp|kr|cn)"
     r"|@(?:gmx\.net|laposte\.net|naver\.com|daum\.net|qq\.com|163\.com|126\.com|interia\.eu))$"
 )
 _BLOCKED_EMAIL_DOMAINS = re.compile(r"(?i)@[^@\s]*grail-talent\b")
@@ -757,6 +767,15 @@ def rejected_group(niche: str, bio: str, captions: Sequence[str], email: str) ->
         in_captions = name != "family or lifestyle" and sum(bool(terms.search(text)) for text in texts) >= 2
         if terms.search(bio) or in_captions:
             return name
+    # Hybrid terms (running/hyrox/crossfit, meal prep/protein shakes) are
+    # allowed when the creator's bio explicitly carries core gym terms; pure
+    # running/meal-prep creators without gym positioning are still rejected.
+    soft_groups = _SOFT_REJECTED_GROUPS.get(niche.strip().lower())
+    if soft_groups is not None and not seed_bio_on_niche(niche, bio):
+        for name, terms in soft_groups.items():
+            in_captions = sum(bool(terms.search(text)) for text in texts) >= 2
+            if terms.search(bio) or in_captions:
+                return name
     return None
 
 

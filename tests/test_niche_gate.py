@@ -78,7 +78,8 @@ def test_groups_reviewers_reject_are_named():
 
     gym = ["Leg day with heavy squats", "My top 3 tricep exercises", "Glute workout"]
     assert rejected_group("fitness", "Online fitness coach", gym, "coach@gmail.com") is None
-    assert rejected_group("fitness", "Online fitness coach", gym, "coach@hotmail.co.uk") == "email on a country domain"
+    assert rejected_group("fitness", "Online fitness coach", gym, "coach@hotmail.co.uk") is None
+    assert rejected_group("fitness", "Online fitness coach", gym, "coach@fitness.fr") == "email on a country domain"
     assert rejected_group("fitness", "Fitness | mom of 3", gym, "a@gmail.com") == "family or lifestyle"
     assert rejected_group("fitness", "Gym and marathon training", gym, "a@gmail.com") == "sport"
     recipes = ["High protein recipe", "Easy dinner for the week", "Leg day"]
