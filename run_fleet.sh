@@ -25,6 +25,7 @@ start_worker() {
   shift 2
   local logfile="logs/${name}-${TODAY}.log"
   PROXY_SERVERS="${proxies}" TIKTOK_NUM_SESSIONS=2 DISCOVERY_HARVESTED_MIN_MENTIONS=3 \
+    DISCOVERY_HARVESTED_RECRAWL_AFTER_DAYS=3 DISCOVERY_SEARCH_RESULTS_PER_TERM=60 \
     nohup bash -c "
       export TMPDIR=/tmp
       while true; do

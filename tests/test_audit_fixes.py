@@ -335,6 +335,74 @@ def test_bio_links_contact_page_fallback(monkeypatch):
     assert bio_links.emails_from_bio_links("www.coachjane.com", []) == ["jane@coachjane.com"]
 
 
+def test_no_email_qualified_creator_promoted_to_l1_following_seed(tmp_path):
+    from tiktok_leads.models import CandidateProfile
+    from tiktok_leads.runner import _process_candidates
+
+    repo = LeadRepository(tmp_path / "leads.sqlite")
+    repo.initialize()
+
+    class NoopNotifier:
+        def send(self, lead): pass
+        def send_found_via(self, lead): pass
+
+    candidates = [
+        # Passes followers + P25 >= 10K + strict fitness + English, only missing email -> L1 seed!
+        CandidateProfile(
+            handle="qualified_no_email",
+            profile_url="https://www.tiktok.com/@qualified_no_email",
+            niche="fitness",
+            followers_count=85_000,
+            recent_video_views=[20_000, 25_000, 30_000, 40_000],
+            recent_video_captions=["Leg day squat PR today", "Upper body workout session"],
+            bio="Online fitness coach | DM for coaching",
+            source="tiktokapi",
+        ),
+        # Fails P25 (<10K) -> must NOT be promoted.
+        CandidateProfile(
+            handle="low_views_no_email",
+            profile_url="https://www.tiktok.com/@low_views_no_email",
+            niche="fitness",
+            followers_count=85_000,
+            recent_video_views=[2_000, 3_000, 4_000, 5_000],
+            recent_video_captions=["Leg day squat PR today"],
+            bio="Online fitness coach",
+            source="tiktokapi",
+        ),
+        # Off-niche with high views -> must NOT be promoted.
+        CandidateProfile(
+            handle="off_niche_no_email",
+            profile_url="https://www.tiktok.com/@off_niche_no_email",
+            niche="fitness",
+            followers_count=85_000,
+            recent_video_views=[50_000, 60_000, 70_000, 80_000],
+            recent_video_captions=["My dog is so cute", "Walking my puppy"],
+            bio="Dog lover",
+            source="tiktokapi",
+        ),
+    ]
+
+    async def gen():
+        for c in candidates:
+            yield c
+
+    asyncio.run(
+        _process_candidates(
+            gen(),
+            repo,
+            NoopNotifier(),
+            min_followers=10_000,
+            min_average_views=10_000,
+            max_followers=500_000,
+            found_via="#gymtok",
+        )
+    )
+    seed = repo.following_seed("qualified_no_email")
+    assert seed is not None and seed.level == 1 and seed.state == "due"
+    assert repo.following_seed("low_views_no_email") is None
+    assert repo.following_seed("off_niche_no_email") is None
+
+
 def test_hashtag_prefilter_skips_embed_for_rejected_group_and_updates_exclude_handles(monkeypatch, tmp_path):
     repo = LeadRepository(tmp_path / "leads.sqlite")
     repo.initialize()

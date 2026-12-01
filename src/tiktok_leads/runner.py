@@ -7,6 +7,7 @@ from dataclasses import replace
 from tiktok_leads.db import LeadRepository
 from tiktok_leads.filters import evaluate_candidate
 from tiktok_leads.models import CandidateProfile
+from tiktok_leads.niches import is_on_niche, rejected_group
 from tiktok_leads.numbers import floor_view_count
 from tiktok_leads.notifiers import Notifier
 from tiktok_leads.sources.base import TikTokSource
@@ -347,6 +348,24 @@ async def _process_candidates(
                     commit=False,
                 )
             pending_writes = True
+
+            # Creators who passed EVERYTHING except contact (followers in range,
+            # strict P25 >= min_average_views, on-niche English fitness, not in
+            # any rejected group) are top-tier seeds for following-list expansion.
+            if (
+                skip_code == "no_email"
+                and norm_handle
+                and display_average_views != "unknown"
+                and int(display_average_views) >= min_average_views
+                and is_on_niche(candidate.niche, candidate.bio, candidate.recent_video_captions)
+                and rejected_group(candidate.niche, candidate.bio, candidate.recent_video_captions, "") is None
+            ):
+                repository.add_found_seed(norm_handle, candidate.niche, None, level=1, commit=False)
+                logger.info(
+                    "seeded @%s as L1 following seed (passed views=%s + niche, missing email)",
+                    candidate.handle,
+                    display_average_views,
+                )
 
             # Commit per candidate so SQLite WAL write locks are never held across
             # the next `await` (network/Playwright I/O) when another scraper runs
